@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diesel Consumption Tracker</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-auth-compat.js"></script>
+    <!-- Export Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 10px;
+        }
+        
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.15);
+            overflow: hidden;
+        }
+        
+        header {
+            background: linear-gradient(135deg, #2c3e50, #3498db);
+            color: white;
+            padding: 20px 15px;
+            text-align: center;
+        }
+        
+        h1 {
+            font-size: 1.8rem;
+            margin-bottom: 8px;
+        }
+        
+        header p {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+        
+        .auth-section {
+            background: #f8f9fa;
+            padding: 20px 15px;
+            border-bottom: 3px solid #3498db;
+        }
+        
+        .auth-section h3 {
+            text-align: center;
+            margin-bottom: 15px;
+            color: #2c3e50;
+        }
+        
+        .auth-form {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+        
+        .auth-form input {
+            padding: 14px 16px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            width: 100%;
+        }
+        
+        .auth-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .auth-form button {
+            padding: 14px;
+            background: #27ae60;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 16px;
+            flex: 1;
+        }
+        
+        .user-info {
+            text-align: center;
+            padding: 12px 15px;
+            background: #2ecc71;
+            color: white;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        
+        .user-info button {
+            margin-left: 8px;
+            padding: 6px 12px;
+            background: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        
+        .month-selector {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 15px;
+            background: #f8f9fa;
+            justify-content: center;
+        }
+        
+        .month-selector select {
+            flex: 1;
+            min-width: 120px;
+            padding: 12px;
+            border: 2px solid #3498db;
+            border-radius: 6px;
+            background: white;
+            font-size: 14px;
+        }
+        
+        .month-selector button {
+            padding: 12px 20px;
+            background: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        
+        .dashboard {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            padding: 15px;
+        }
+        
+        @media (min-width: 768px) {
+            .dashboard {
+                flex-direction: row;
+            }
+            
+            .data-entry {
+                flex: 1;
+            }
+            
+            .data-table {
+                flex: 2;
+            }
+        }
+        
+        .data-entry {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            border: 2px dashed #3498db;
+        }
+        
+        .data-table {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            border: 1px solid #e1e8ed;
+        }
+        
+        h2 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #3498db;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            color: #2c3e50;
+            font-size: 0.9rem;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+        
+        .btn {
+            padding: 14px 18px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            margin: 4px;
+            justify-content: center;
+            width: 100%;
+        }
+        
+        .btn-primary {
+            background: #3498db;
+            color: white;
+        }
+        
+        .btn-success {
+            background: #27ae60;
+            color: white;
+        }
+        
+        .btn-danger {
+            background: #e74c3c;
+            color: white;
+        }
+        
+        .btn-warning {
+            background: #f39c12;
+            color: white;
+        }
+        
+        .export-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .export-buttons .btn {
+            flex: 1;
+            min-width: 140px;
+        }
+        
+        .table-container {
+            overflow-x: auto;
+            margin-top: 15px;
+            border: 1px solid #e1e8ed;
+            border-radius: 6px;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 800px;
+        }
+        
+        th, td {
+            padding: 12px 8px;
+            text-align: center;
+            border: 1px solid #ddd;
+            font-size: 0.8rem;
+        }
+        
+        th {
+            background: #2c3e50;
+            color: white;
+            font-weight: 600;
+            position: sticky;
+            left: 0;
+        }
+        
+        tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 5px;
+            justify-content: center;
+        }
+        
+        .action-btn {
+            padding: 6px 10px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.7rem;
+            display: flex;
+            align-items: center;
+            gap: 3px;
+        }
+        
+        .edit-btn {
+            background: #3498db;
+            color: white;
+        }
+        
+        .delete-btn {
+            background: #e74c3c;
+            color: white;
+        }
+        
+        .summary {
+            background: white;
+            border-radius: 10px;
+            padding: 20px 15px;
+            margin: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 12px;
+            margin-top: 15px;
+        }
+        
+        .summary-card {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+        }
+        
+        .summary-card h3 {
+            font-size: 0.75rem;
+            margin-bottom: 6px;
+            opacity: 0.9;
+        }
+        
+        .summary-card p {
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+        
+        .total-card {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+        }
+        
+        .notification {
+            position: fixed;
+            top: 15px;
+            right: 15px;
+            left: 15px;
+            padding: 12px 16px;
+            border-radius: 6px;
+            color: white;
+            font-weight: 600;
+            z-index: 1000;
+            text-align: center;
+            font-size: 0.9rem;
+            display: none;
+        }
+        
+        @media (min-width: 480px) {
+            .notification {
+                right: 20px;
+                left: auto;
+                max-width: 350px;
+            }
+        }
+        
+        .notification.success {
+            background: #27ae60;
+        }
+        
+        .notification.error {
+            background: #e74c3c;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 30px 15px;
+            color: #3498db;
+            font-size: 0.9rem;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px 15px;
+            color: #7f8c8d;
+        }
+        
+        .empty-state i {
+            font-size: 3rem;
+            margin-bottom: 12px;
+            color: #bdc3c7;
+        }
+        
+        .empty-state h3 {
+            font-size: 1.1rem;
+            margin-bottom: 8px;
+        }
+        
+        .empty-state p {
+            font-size: 0.9rem;
+        }
+        
+        footer {
+            text-align: center;
+            padding: 15px;
+            background: #2c3e50;
+            color: white;
+            font-size: 0.8rem;
+        }
+        
+        /* Mobile specific improvements */
+        @media (max-width: 480px) {
+            .auth-buttons {
+                flex-direction: column;
+            }
+            
+            .month-selector {
+                flex-direction: column;
+            }
+            
+            .month-selector select,
+            .month-selector button {
+                width: 100%;
+            }
+            
+            .export-buttons {
+                flex-direction: column;
+            }
+            
+            .summary-grid {
+                grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            }
+            
+            th, td {
+                padding: 8px 4px;
+                font-size: 0.7rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="notification" class="notification"></div>
+    
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-gas-pump"></i> Diesel Tracker</h1>
+            <p>Multi-User Cloud Storage</p>
+        </header>
+
+        <!-- Authentication Section -->
+        <div class="auth-section" id="authSection">
+            <h3>Login to Access Dashboard</h3>
+            <div class="auth-form">
+                <input type="email" id="loginEmail" placeholder="Enter your email" required>
+                <input type="password" id="loginPassword" placeholder="Enter password" required>
+                <div class="auth-buttons">
+                    <button onclick="loginUser()"><i class="fas fa-sign-in-alt"></i> Login</button>
+                    <button onclick="registerUser()"><i class="fas fa-user-plus"></i> Register</button>
+                </div>
+            </div>
+            <p style="margin-top: 12px; color: #666; font-size: 0.8rem; text-align: center;">
+                First time? Click Register to create account
+            </p>
+        </div>
+
+        <div class="user-info" id="userInfo" style="display: none;">
+            <i class="fas fa-user"></i> Welcome, <span id="userEmail"></span> 
+            <button onclick="logoutUser()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </div>
+
+        <!-- Main App (Hidden until login) -->
+        <div id="mainApp" style="display: none;">
+            <div class="month-selector">
+                <select id="monthSelect">
+                    <option value="0">Jan</option>
+                    <option value="1">Feb</option>
+                    <option value="2">Mar</option>
+                    <option value="3">Apr</option>
+                    <option value="4">May</option>
+                    <option value="5">Jun</option>
+                    <option value="6">Jul</option>
+                    <option value="7">Aug</option>
+                    <option value="8" selected>Sep</option>
+                    <option value="9">Oct</option>
+                    <option value="10">Nov</option>
+                    <option value="11">Dec</option>
+                </select>
+                <select id="yearSelect">
+                    <option>2024</option>
+                    <option selected>2025</option>
+                    <option>2026</option>
+                    <option>2027</option>
+                </select>
+                <button onclick="loadMonthData()">
+                    <i class="fas fa-sync-alt"></i> Load Data
+                </button>
+            </div>
+
+            <div class="dashboard">
+                <div class="data-entry">
+                    <h2><i class="fas fa-plus-circle"></i> Add Entry</h2>
+                    <form id="entryForm" onsubmit="addNewEntry(event)">
+                        <input type="hidden" id="editId" value="">
+                        <div class="form-group">
+                            <label for="day"><i class="fas fa-calendar-day"></i> Day</label>
+                            <select id="day" required>
+                                <option value="">Select Day</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="equipment"><i class="fas fa-truck"></i> Equipment</label>
+                            <select id="equipment" required>
+                                <option value="">Select Equipment</option>
+                                <option value="DG 35KW">DG 35KW</option>
+                                <option value="DG 33KW">DG 33KW</option>
+                                <option value="DG 15KW">DG 15KW</option>
+                                <option value="DG 5KW">DG 5KW</option>
+                                <option value="WHITE PICKUP">WHITE PICKUP</option>
+                                <option value="BLUE PICKUP">BLUE PICKUP</option>
+                                <option value="FORKLIFT 2.5">FORKLIFT 2.5</option>
+                                <option value="FORKLIFT 1 2.5">FORKLIFT 1 2.5</option>
+                                <option value="FORKLIFT 1 4T">FORKLIFT 1 4T</option>
+                                <option value="JCP">JCP</option>
+                                <option value="FORTUNER">FORTUNER</option>
+                                <option value="FORD">FORD</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="consumption"><i class="fas fa-gas-pump"></i> Liters</label>
+                            <input type="number" id="consumption" min="0" step="0.1" placeholder="Enter liters" required>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary" id="submitButton">
+                            <i class="fas fa-save"></i> Save to Cloud
+                        </button>
+                        <button type="button" class="btn btn-warning" id="cancelButton" onclick="cancelEdit()" style="display: none;">
+                            <i class="fas fa-times"></i> Cancel Edit
+                        </button>
+                    </form>
+                    
+                    <div class="export-buttons">
+                        <button class="btn btn-success" onclick="exportToExcel()">
+                            <i class="fas fa-file-excel"></i> Export Excel
+                        </button>
+                        <button class="btn btn-danger" onclick="exportToPDF()">
+                            <i class="fas fa-file-pdf"></i> Export PDF
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="data-table">
+                    <h2><i class="fas fa-table"></i> Data - <span id="currentMonthYear">Sep 2025</span></h2>
+                    <div id="tableLoading" class="loading" style="display: none;">
+                        <i class="fas fa-spinner fa-spin"></i> Loading data...
+                    </div>
+                    <div id="emptyState" class="empty-state" style="display: none;">
+                        <i class="fas fa-inbox"></i>
+                        <h3>No Data</h3>
+                        <p>Add entries to see data here</p>
+                    </div>
+                    <div class="table-container" id="tableContainer">
+                        <table id="dataTable">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>DAY</th>
+                                    <th>EQUIPMENT</th>
+                                    <th>LITERS</th>
+                                    <th>ACTIONS</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableBody">
+                                <tr>
+                                    <td colspan="5" style="text-align: center; padding: 20px; color: #7f8c8d;">
+                                        Select month and click "Load Data"
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="summary">
+                <h2><i class="fas fa-chart-bar"></i> Summary</h2>
+                <div class="summary-grid" id="summaryGrid">
+                    <div class="summary-card">
+                        <h3>No Data</h3>
+                        <p>0</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <footer>
+            <p>Diesel Tracker &copy; 2025 | Soram Industries</p>
+        </footer>
+    </div>
+
+    <script>
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyCt2DqF0QvFZRPMLH3G6PggzGWan_1PZhI",
+            authDomain: "dieseltracker-987c5.firebaseapp.com",
+            projectId: "dieseltracker-987c5",
+            storageBucket: "dieseltracker-987c5.firebasestorage.app",
+            messagingSenderId: "212201542587",
+            appId: "1:212201542587:web:24ddcd0040edc1478bea9e"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+
+        let currentMonth = 8;
+        let currentYear = 2025;
+        let currentEntries = [];
+
+        // Authentication Functions
+        function registerUser() {
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            if (!email || !password) {
+                showNotification('Please enter email and password', 'error');
+                return;
+            }
+
+            auth.createUserWithEmailAndPassword(email, password)
+                .then((userCredential) => {
+                    showNotification('Account created! Please login.', 'success');
+                    document.getElementById('loginPassword').value = '';
+                })
+                .catch((error) => {
+                    showNotification('Error: ' + error.message, 'error');
+                });
+        }
+
+        function loginUser() {
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            if (!email || !password) {
+                showNotification('Please enter email and password', 'error');
+                return;
+            }
+
+            auth.signInWithEmailAndPassword(email, password)
+                .then((userCredential) => {
+                    showNotification('Login successful!', 'success');
+                    document.getElementById('authSection').style.display = 'none';
+                    document.getElementById('userInfo').style.display = 'block';
+                    document.getElementById('mainApp').style.display = 'block';
+                    document.getElementById('userEmail').textContent = email;
+                    
+                    populateDaySelect();
+                    updateCurrentMonthYear();
+                })
+                .catch((error) => {
+                    showNotification('Login failed: ' + error.message, 'error');
+                });
+        }
+
+        function logoutUser() {
+            auth.signOut().then(() => {
+                document.getElementById('authSection').style.display = 'block';
+                document.getElementById('userInfo').style.display = 'none';
+                document.getElementById('mainApp').style.display = 'none';
+                showNotification('Logged out', 'success');
+            });
+        }
+
+        // Auto login check
+        auth.onAuthStateChanged((user) => {
+            if (user) {
+                document.getElementById('authSection').style.display = 'none';
+                document.getElementById('userInfo').style.display = 'block';
+                document.getElementById('mainApp').style.display = 'block';
+                document.getElementById('userEmail').textContent = user.email;
+                populateDaySelect();
+                updateCurrentMonthYear();
+            }
+        });
+
+        // App Functions
+        function populateDaySelect() {
+            const daySelect = document.getElementById('day');
+            daySelect.innerHTML = '<option value="">Select Day</option>';
+            const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+            
+            for (let i = 1; i <= daysInMonth; i++) {
+                const option = document.createElement('option');
+                option.value = i;
+                option.textContent = `${i} (${getDayName(i)})`;
+                daySelect.appendChild(option);
+            }
+        }
+
+        function getDayName(day) {
+            const date = new Date(currentYear, currentMonth, day);
+            const days = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+            return days[date.getDay()];
+        }
+
+        function updateCurrentMonthYear() {
+            const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            document.getElementById('currentMonthYear').textContent = 
+                `${monthNames[currentMonth]} ${currentYear}`;
+        }
+
+        function addNewEntry(event) {
+            event.preventDefault();
+            
+            const day = parseInt(document.getElementById('day').value);
+            const equipment = document.getElementById('equipment').value;
+            const consumption = parseFloat(document.getElementById('consumption').value);
+            const editId = document.getElementById('editId').value;
+            
+            if (!day || !equipment || isNaN(consumption)) {
+                showNotification('Please fill all fields', 'error');
+                return;
+            }
+
+            const user = auth.currentUser;
+            if (!user) {
+                showNotification('Please login first', 'error');
+                return;
+            }
+
+            const entryData = {
+                year: currentYear,
+                month: currentMonth,
+                day: day,
+                dayName: getDayName(day),
+                equipment: equipment,
+                consumption: consumption,
+                timestamp: new Date(),
+                userId: user.uid,
+                userEmail: user.email
+            };
+
+            if (editId) {
+                // Update existing entry
+                db.collection('dieselEntries').doc(editId).update(entryData)
+                    .then(() => {
+                        showNotification('Entry updated!', 'success');
+                        document.getElementById('entryForm').reset();
+                        document.getElementById('editId').value = '';
+                        document.getElementById('submitButton').innerHTML = '<i class="fas fa-save"></i> Save to Cloud';
+                        document.getElementById('cancelButton').style.display = 'none';
+                        loadMonthData();
+                    })
+                    .catch((error) => {
+                        showNotification('Update error: ' + error.message, 'error');
+                    });
+            } else {
+                // Add new entry
+                db.collection('dieselEntries').add(entryData)
+                    .then((docRef) => {
+                        showNotification('Entry saved!', 'success');
+                        document.getElementById('entryForm').reset();
+                        loadMonthData();
+                    })
+                    .catch((error) => {
+                        showNotification('Save error: ' + error.message, 'error');
+                    });
+            }
+        }
+
+        function editEntry(entryId) {
+            const entry = currentEntries.find(e => e.id === entryId);
+            if (!entry) return;
+            
+            document.getElementById('day').value = entry.day;
+            document.getElementById('equipment').value = entry.equipment;
+            document.getElementById('consumption').value = entry.consumption;
+            document.getElementById('editId').value = entryId;
+            
+            document.getElementById('submitButton').innerHTML = '<i class="fas fa-edit"></i> Update Entry';
+            document.getElementById('cancelButton').style.display = 'block';
+            
+            // Scroll to form
+            document.querySelector('.data-entry').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function cancelEdit() {
+            document.getElementById('entryForm').reset();
+            document.getElementById('editId').value = '';
+            document.getElementById('submitButton').innerHTML = '<i class="fas fa-save"></i> Save to Cloud';
+            document.getElementById('cancelButton').style.display = 'none';
+        }
+
+        function deleteEntry(entryId) {
+            if (!confirm('Are you sure you want to delete this entry?')) {
+                return;
+            }
+            
+            db.collection('dieselEntries').doc(entryId).delete()
+                .then(() => {
+                    showNotification('Entry deleted!', 'success');
+                    loadMonthData();
+                })
+                .catch((error) => {
+                    showNotification('Delete error: ' + error.message, 'error');
+                });
+        }
+
+        function loadMonthData() {
+            const user = auth.currentUser;
+            if (!user) {
+                showNotification('Please login first', 'error');
+                return;
+            }
+
+            currentMonth = parseInt(document.getElementById('monthSelect').value);
+            currentYear = parseInt(document.getElementById('yearSelect').value);
+            
+            updateCurrentMonthYear();
+            populateDaySelect();
+            showLoading();
+            
+            db.collection('dieselEntries')
+                .where('userId', '==', user.uid)
+                .get()
+                .then((querySnapshot) => {
+                    const entries = [];
+                    querySnapshot.forEach((doc) => {
+                        const data = doc.data();
+                        if (data.year === currentYear && data.month === currentMonth) {
+                            entries.push({ id: doc.id, ...data });
+                        }
+                    });
+                    
+                    currentEntries = entries;
+                    renderTable(entries);
+                    updateSummary(entries);
+                    hideLoading();
+                    
+                    if (entries.length === 0) {
+                        showEmptyState();
+                    } else {
+                        showTable();
+                    }
+                })
+                .catch((error) => {
+                    showNotification('Load error: ' + error.message, 'error');
+                    hideLoading();
+                    showEmptyState();
+                });
+        }
+
+        function renderTable(entries) {
+            const tableBody = document.getElementById('tableBody');
+            tableBody.innerHTML = '';
+            
+            if (entries.length === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="5" style="text-align: center; padding: 20px; color: #7f8c8d;">
+                            No data found
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            // Sort entries by day and timestamp
+            const sortedEntries = entries.sort((a, b) => {
+                if (a.day !== b.day) return a.day - b.day;
+                return a.timestamp.toDate() - b.timestamp.toDate();
+            });
+            
+            sortedEntries.forEach((entry, index) => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td><strong>${entry.dayName} ${entry.day}</strong></td>
+                    <td>${entry.equipment}</td>
+                    <td>${entry.consumption}</td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="action-btn edit-btn" onclick="editEntry('${entry.id}')">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                            <button class="action-btn delete-btn" onclick="deleteEntry('${entry.id}')">
+                                <i class="fas fa-trash"></i> Delete
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        function updateSummary(entries) {
+            const summaryGrid = document.getElementById('summaryGrid');
+            summaryGrid.innerHTML = '';
+            
+            if (entries.length === 0) {
+                summaryGrid.innerHTML = `
+                    <div class="summary-card">
+                        <h3>No Data</h3>
+                        <p>0</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const totals = {
+                "DG 35KW": 0, "DG 33KW": 0, "DG 15KW": 0, "DG 5KW": 0,
+                "WHITE PICKUP": 0, "BLUE PICKUP": 0, "FORKLIFT 2.5": 0,
+                "FORKLIFT 1 2.5": 0, "FORKLIFT 1 4T": 0, "JCP": 0,
+                "FORTUNER": 0, "FORD": 0
+            };
+
+            let grandTotal = 0;
+
+            entries.forEach(entry => {
+                totals[entry.equipment] += entry.consumption;
+                grandTotal += entry.consumption;
+            });
+
+            Object.keys(totals).forEach(equipment => {
+                if (totals[equipment] > 0) {
+                    const card = document.createElement('div');
+                    card.className = 'summary-card';
+                    card.innerHTML = `
+                        <h3>${equipment}</h3>
+                        <p>${totals[equipment].toFixed(1)}</p>
+                    `;
+                    summaryGrid.appendChild(card);
+                }
+            });
+
+            if (grandTotal > 0) {
+                const totalCard = document.createElement('div');
+                totalCard.className = 'summary-card total-card';
+                totalCard.innerHTML = `
+                    <h3>TOTAL</h3>
+                    <p>${grandTotal.toFixed(1)}</p>
+                `;
+                summaryGrid.appendChild(totalCard);
+            }
+        }
+
+        // Export to Excel Function
+        function exportToExcel() {
+            if (currentEntries.length === 0) {
+                showNotification('No data to export', 'error');
+                return;
+            }
+
+            try {
+                // Create workbook
+                const wb = XLSX.utils.book_new();
+                
+                // Prepare data for export
+                const exportData = currentEntries.map(entry => ({
+                    'Day': entry.day,
+                    'Day Name': entry.dayName,
+                    'Equipment': entry.equipment,
+                    'Liters': entry.consumption,
+                    'Date': entry.timestamp.toDate().toLocaleDateString()
+                }));
+                
+                // Create worksheet
+                const ws = XLSX.utils.json_to_sheet(exportData);
+                
+                // Add worksheet to workbook
+                XLSX.utils.book_append_sheet(wb, ws, 'Diesel Data');
+                
+                // Generate filename
+                const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+                const filename = `Diesel_Report_${monthNames[currentMonth]}_${currentYear}.xlsx`;
+                
+                // Download file
+                XLSX.writeFile(wb, filename);
+                showNotification('Excel file downloaded successfully!', 'success');
+            } catch (error) {
+                showNotification('Error exporting to Excel: ' + error.message, 'error');
+            }
+        }
+
+        // Export to PDF Function
+        function exportToPDF() {
+            if (currentEntries.length === 0) {
+                showNotification('No data to export', 'error');
+                return;
+            }
+
+            try {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                
+                // Add title
+                const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+                const title = `Diesel Consumption Report - ${monthNames[currentMonth]} ${currentYear}`;
+                
+                doc.setFontSize(16);
+                doc.setTextColor(40, 40, 40);
+                doc.text(title, 14, 15);
+                
+                // Prepare data for table
+                const tableData = currentEntries.map(entry => [
+                    entry.dayName + ' ' + entry.day,
+                    entry.equipment,
+                    entry.consumption,
+                    entry.timestamp.toDate().toLocaleDateString()
+                ]);
+                
+                // Add table
+                doc.autoTable({
+                    head: [['Day', 'Equipment', 'Liters', 'Date']],
+                    body: tableData,
+                    startY: 25,
+                    styles: { 
+                        fontSize: 8,
+                        cellPadding: 3
+                    },
+                    headStyles: { 
+                        fillColor: [44, 62, 80],
+                        textColor: 255
+                    },
+                    alternateRowStyles: {
+                        fillColor: [245, 245, 245]
+                    },
+                    margin: { top: 25 }
+                });
+                
+                // Add summary section if available
+                const summaryCards = document.querySelectorAll('.summary-card');
+                if (summaryCards.length > 0) {
+                    let finalY = doc.lastAutoTable.finalY + 10;
+                    doc.setFontSize(12);
+                    doc.text('Summary:', 14, finalY);
+                    
+                    finalY += 8;
+                    summaryCards.forEach((card, index) => {
+                        if (finalY > 270) {
+                            doc.addPage();
+                            finalY = 20;
+                        }
+                        
+                        const title = card.querySelector('h3').textContent;
+                        const value = card.querySelector('p').textContent;
+                        doc.setFontSize(10);
+                        doc.text(`${title}: ${value} liters`, 14, finalY);
+                        finalY += 6;
+                    });
+                }
+                
+                // Download PDF
+                const filename = `Diesel_Report_${monthNames[currentMonth]}_${currentYear}.pdf`;
+                doc.save(filename);
+                showNotification('PDF file downloaded successfully!', 'success');
+            } catch (error) {
+                showNotification('Error exporting to PDF: ' + error.message, 'error');
+            }
+        }
+
+        function showLoading() {
+            document.getElementById('tableLoading').style.display = 'block';
+            document.getElementById('tableContainer').style.display = 'none';
+            document.getElementById('emptyState').style.display = 'none';
+        }
+
+        function hideLoading() {
+            document.getElementById('tableLoading').style.display = 'none';
+        }
+
+        function showEmptyState() {
+            document.getElementById('tableContainer').style.display = 'none';
+            document.getElementById('emptyState').style.display = 'block';
+        }
+
+        function showTable() {
+            document.getElementById('tableContainer').style.display = 'block';
+            document.getElementById('emptyState').style.display = 'none';
+        }
+
+        function showNotification(message, type) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = `notification ${type}`;
+            notification.style.display = 'block';
+            
+            setTimeout(() => {
+                notification.style.display = 'none';
+            }, 4000);
+        }
+
+        // Initialize day select
+        document.addEventListener('DOMContentLoaded', function() {
+            populateDaySelect();
+        });
+    </script>
+</body>
+</html>
